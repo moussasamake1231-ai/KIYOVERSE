@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>KIYOVERSE STUDIO — Phase 1</title>
+    <style>
+        :root {
+            --bg-dark: #06070E;
+            --bg-panel: #0E101D;
+            --red: #FF1E42;
+            --blue: #0066FF;
+            --white: #FFFFFF;
+            --gray: #8A94A6;
+            --border: #1E2338;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, sans-serif; }
+        body { background-color: var(--bg-dark); color: var(--white); overflow-x: hidden; }
+        header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 16px 20px; background: var(--bg-panel); border-bottom: 1px solid var(--border);
+        }
+        .logo { font-size: 1.3rem; font-weight: 800; letter-spacing: 1px; }
+        .logo span { color: var(--red); }
+        .badge { background: rgba(0, 102, 255, 0.2); color: var(--blue); padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: bold; border: 1px solid var(--blue); }
+        .container { padding: 20px; max-width: 1000px; margin: 0 auto; }
+        .welcome-box { margin-bottom: 24px; }
+        .welcome-box h1 { font-size: 1.6rem; margin-bottom: 6px; }
+        .welcome-box p { color: var(--gray); font-size: 0.95rem; }
+        .main-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 30px; }
+        .btn {
+            padding: 16px; border: none; border-radius: 12px; font-size: 1rem; font-weight: 700;
+            cursor: pointer; text-align: center; transition: 0.2s; color: var(--white);
+        }
+        .btn-primary { background: linear-gradient(135deg, var(--red), #C8102E); grid-column: span 2; font-size: 1.1rem; box-shadow: 0 4px 15px rgba(255, 30, 66, 0.3); }
+        .btn-secondary { background: var(--bg-panel); border: 1px solid var(--border); }
+        .btn-blue { background: var(--blue); }
+        .btn:active { transform: scale(0.98); }
+        .section-title { font-size: 1.1rem; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+        .projects-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+        .project-card {
+            background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px;
+            padding: 16px; display: flex; flex-direction: column; gap: 10px;
+        }
+        .project-header { display: flex; justify-content: space-between; align-items: flex-start; }
+        .project-title { font-size: 1.1rem; font-weight: 700; }
+        .project-meta { font-size: 0.8rem; color: var(--gray); }
+        .project-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+        .btn-sm { padding: 8px 12px; font-size: 0.85rem; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-dark); color: var(--white); cursor: pointer; }
+        .btn-sm.open { background: var(--blue); border-color: var(--blue); font-weight: bold; }
+        .btn-sm.del { border-color: var(--red); color: var(--red); }
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(6, 7, 14, 0.95); z-index: 100; overflow-y: auto; padding: 20px;
+        }
+        .modal-content {
+            background: var(--bg-panel); border: 1px solid var(--border); border-radius: 16px;
+            padding: 20px; max-width: 500px; margin: 20px auto;
+        }
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; margin-bottom: 6px; font-size: 0.9rem; color: var(--gray); }
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border);
+            background: var(--bg-dark); color: var(--white); font-size: 1rem;
+        }
+        #studio-view { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg-dark); z-index: 200; flex-direction: column; }
+        .studio-topbar {
+            display: flex; justify-content: space-between; align-items: center; padding: 10px 16px;
+            background: var(--bg-panel); border-bottom: 1px solid var(--border);
+        }
+        #canvas-container { flex: 1; position: relative; width: 100%; height: 100%; overflow: hidden; }
+        .studio-toolbar {
+            display: flex; gap: 8px; padding: 12px; background: var(--bg-panel);
+            border-top: 1px solid var(--border); overflow-x: auto;
+        }
+        .tool-btn {
+            padding: 10px 14px; background: var(--bg-dark); border: 1px solid var(--border);
+            color: var(--white); border-radius: 8px; font-size: 0.85rem; white-space: nowrap; cursor: pointer;
+        }
+        #status-msg { position: absolute; bottom: 16px; left: 16px; background: rgba(6, 7, 14, 0.8); padding: 6px 12px; border-radius: 6px; font-size: 0.8rem; color: var(--gray); pointer-events: none; }
+    </style>
+    <script src="https://cloudflare.com"></script>
+</head>
+<body>
+    <div id="home-view">
+        <header>
+            <div class="logo">KIYOVERSE <span>STUDIO</span></div>
+            <div class="badge">PHASE 1 • 3D/2D</div>
+        </header>
+        <div class="container">
+            <div class="welcome-box">
+                <h1>Bienvenue, Créateur</h1>
+                <p>Concevez, testez et sauvegardez vos propres mondes 3D et 2D.</p>
+            </div>
+            <div class="main-actions">
+                <button class="btn btn-primary" onclick="openWizard()">+ CRÉER UN JEU</button>
+                <button class="btn btn-secondary" onclick="importProject()">📂 Ouvrir un fichier (.json)</button>
+                <button class="btn btn-secondary" onclick="alert('La Bibliothèque de ressources et la Communauté arriveront dans les Phases 5 et 6.')">📦 Bibliothèque</button>
+                <input type="file" id="file-input" accept=".json" style="display:none" onchange="handleFileImport(event)">
+            </div>
+            <div class="section-title">
+                <span>Mes Projets Réels (<span id="project-count">0</span>)</span>
+            </div>
+            <div id="projects-list" class="projects-grid"></div>
+        </div>
+    </div>
+
+    <div id="wizard-modal" class="modal">
+        <div class="modal-content">
+            <h2 style="margin-bottom: 16px;">Nouveau Projet KIYOVERSE</h2>
+            <div class="form-group">
+                <label>Nom du jeu *</label>
+                <input type="text" id="proj-name" placeholder="Ex: Cyber City Adventure">
+            </div>
+            <div class="form-group">
+                <label>Mode de création</label>
+                <select id="proj-mode">
+                    <option value="Mixte">Mode Mixte (Éditeur Visuel + Assistant)</option>
+                    <option value="Visuel">Mode Éditeur Visuel Avancé</option>
+                    <option value="IA">Mode Assisté (Modèles guidés)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Type de moteur</label>
+                <select id="proj-type">
+                    <option value="3D">Jeu 3D (Rendu temps réel + Ombres)</option>
+                    <option value="2D">Jeu 2D (Vue de dessus / Plateforme)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Genre du jeu</label>
+                <select id="proj-genre">
+                    <option value="Aventure">Aventure / Monde Ouvert</option>
+                    <option value="RPG">RPG</option>
+                    <option value="Action">Action et Combat</option>
+                    <option value="Course">Course</option>
+                    <option value="Construction">Construction / Simulation</option>
+                    <option value="Horreur">Horreur et Survie</option>
+                    <option value="Plateforme">Plateforme</option>
+                    <option value="Autre">Autre</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Description courte</label>
+                <textarea id="proj-desc" rows="2" placeholder="Décrivez l'idée de votre jeu..."></textarea>
+            </div>
+            <div style="display: flex; gap: 10px; margin-top: 20px;">
+                <button class="btn btn-secondary" style="flex: 1;" onclick="closeWizard()">Annuler</button>
+                <button class="btn btn-blue" style="flex: 2;" onclick="createProject()">Créer le projet</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="studio-view">
+        <div class="studio-topbar">
+            <div>
+                <strong id="studio-title">Projet</strong>
+                <span id="studio-type" style="font-size: 0.75rem; color: var(--blue); margin-left: 6px;">3D</span>
+            </div>
+            <div style="display: flex; gap: 8px;">
+                <button class="btn-sm open" onclick="saveCurrentProject()">💾 Sauvegarder</button>
+                <button class="btn-sm" onclick="exportProject()">⬇️ Exporter</button>
+                <button class="btn-sm del" onclick="exitStudio()">Quitter</button>
+            </div>
+        </div>
+        <div id="canvas-container">
+            <div id="status-msg">Glissez un doigt pour tourner la caméra • Utilisez les outils en bas</div>
+        </div>
+        <div class="studio-toolbar">
+            <button class="tool-btn" onclick="addObject('cube')">+ Bloc 3D</button>
+            <button class="tool-btn" onclick="addObject('sphere')">+ Sphère</button>
+            <button class="tool-btn" onclick="addObject('pillar')">+ Bâtiment / Pilier</button>
+            <button class="tool-btn" onclick="changeSkyColor()">☀️ Changer Ciel</button>

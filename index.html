@@ -77,9 +77,8 @@
             padding: 10px 14px; background: var(--bg-dark); border: 1px solid var(--border);
             color: var(--white); border-radius: 8px; font-size: 0.85rem; white-space: nowrap; cursor: pointer;
         }
-        #status-msg { position: absolute; bottom: 16px; left: 16px; background: rgba(6, 7, 14, 0.8); padding: 6px 12px; border-radius: 6px; font-size: 0.8rem; color: var(--gray); pointer-events: none; }
+        #status-msg { position: absolute; bottom: 16px; left: 16px; background: rgba(6, 7, 14, 0.8); padding: 6px 12px; border-radius: 6px; font-size: 0.8rem; color: var(--gray); pointer-events: none; z-index: 10; }
     </style>
-    <script src="https://cloudflare.com"></script>
 </head>
 <body>
     <div id="home-view">
@@ -164,10 +163,312 @@
             </div>
         </div>
         <div id="canvas-container">
-            <div id="status-msg">Glissez un doigt pour tourner la caméra • Utilisez les outils en bas</div>
+            <div id="status-msg">Chargement du moteur 3D...</div>
         </div>
         <div class="studio-toolbar">
             <button class="tool-btn" onclick="addObject('cube')">+ Bloc 3D</button>
             <button class="tool-btn" onclick="addObject('sphere')">+ Sphère</button>
             <button class="tool-btn" onclick="addObject('pillar')">+ Bâtiment / Pilier</button>
             <button class="tool-btn" onclick="changeSkyColor()">☀️ Changer Ciel</button>
+            <button class="tool-btn" onclick="clearSceneObjects()">🗑️ Vider Scène</button>
+        </div>
+    </div>
+
+    <script>
+        let threeReady = false;
+        (function load3DEngine() {
+            const s = document.createElement('script');
+        s.src = atob('aHR0cHM6Ly9jZG5qcy5jbG91ZGZsYXJlLmNvbS9hamF4L2xpYnMvdGhyZWUuanMvcjEyOC90aHJlZS5taW4uanM=');
+
+
+
+            s.onload = () => { threeReady = true; };
+            s.onerror = () => { alert("Erreur réseau : impossible de charger le moteur 3D. Vérifiez votre connexion Internet."); };
+            document.head.appendChild(s);
+        })();
+
+        let projects = JSON.parse(localStorage.getItem('kiyoverse_projects')) || [];
+        let currentProject = null;
+
+        function renderProjects() {
+            const list = document.getElementById('projects-list');
+            document.getElementById('project-count').innerText = projects.length;
+            list.innerHTML = '';
+
+            if (projects.length === 0) {
+                list.innerHTML = `<p style="color: var(--gray); text-align: center; padding: 30px; background: var(--bg-panel); border-radius: 12px; border: 1px dashed var(--border);">Aucun projet créé pour le moment. Appuyez sur <strong>+ CRÉER UN JEU</strong> pour démarrer.</p>`;
+                return;
+            }
+
+            projects.forEach((proj, index) => {
+                const card = document.createElement('div');
+                card.className = 'project-card';
+                card.innerHTML = `
+                    <div class="project-header">
+                        <div>
+                            <div class="project-title">${proj.name}</div>
+                            <div class="project-meta">${proj.type} • ${proj.genre} • Mode ${proj.mode}</div>
+                            <div class="project-meta" style="margin-top:4px;">Dernière sauvegarde : ${proj.updatedAt}</div>
+                        </div>
+                        <span class="badge">${proj.objects.length} objets</span>
+                    </div>
+                    <div class="project-actions">
+                        <button class="btn-sm open" onclick="openStudio(${index})">Ouvrir Studio</button>
+                        <button class="btn-sm" onclick="renameProject(${index})">Renommer</button>
+                        <button class="btn-sm" onclick="duplicateProject(${index})">Dupliquer</button>
+                        <button class="btn-sm del" onclick="deleteProject(${index})">Supprimer</button>
+                    </div>`;
+                list.appendChild(card);
+            });
+        }
+
+        function saveToStorage() {
+            try {
+                localStorage.setItem('kiyoverse_projects', JSON.stringify(projects));
+                renderProjects();
+                return true;
+            } catch (e) {
+                alert("Erreur de sauvegarde : espace de stockage plein.");
+                return false;
+            }
+        }
+
+        function openWizard() { document.getElementById('wizard-modal').style.display = 'block'; }
+        function closeWizard() { document.getElementById('wizard-modal').style.display = 'none'; }
+
+        function createProject() {
+            const name = document.getElementById('proj-name').value.trim();
+            if (!name) { alert("Veuillez entrer un nom pour votre jeu."); return; }
+
+            const newProj = {
+                id: Date.now(),
+                name: name,
+                mode: document.getElementById('proj-mode').value,
+                type: document.getElementById('proj-type').value,
+                genre: document.getElementById('proj-genre').value,
+                description: document.getElementById('proj-desc').value.trim(),
+                updatedAt: new Date().toLocaleString('fr-FR'),
+                skyColor: '#0c1428',
+                objects: [
+                    { type: 'cube', x: 0, y: 0.5, z: 0, color: '#0066FF' }
+                ]
+            };
+
+            projects.unshift(newProj);
+            if (saveToStorage()) {
+                document.getElementById('proj-name').value = '';
+                document.getElementById('proj-desc').value = '';
+                closeWizard();
+                openStudio(0);
+            }
+        }
+
+        function renameProject(index) {
+            const newName = prompt("Nouveau nom du projet :", projects[index].name);
+            if (newName && newName.trim() !== "") {
+                projects[index].name = newName.trim();
+                projects[index].updatedAt = new Date().toLocaleString('fr-FR');
+                saveToStorage();
+            }
+        }
+
+        function duplicateProject(index) {
+            const copy = JSON.parse(JSON.stringify(projects[index]));
+            copy.id = Date.now();
+            copy.name = copy.name + " (Copie)";
+            copy.updatedAt = new Date().toLocaleString('fr-FR');
+            projects.unshift(copy);
+            saveToStorage();
+        }
+
+        function deleteProject(index) {
+            if (confirm(`Voulez-vous vraiment supprimer "${projects[index].name}" ?`)) {
+                projects.splice(index, 1);
+                saveToStorage();
+            }
+        }
+
+        function exportProject() {
+            if (!currentProject) return;
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(currentProject, null, 2));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", currentProject.name.replace(/\s+/g, '_') + "_kiyoverse.json");
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+        }
+
+        function importProject() { document.getElementById('file-input').click(); }
+
+        function handleFileImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (imported.name && Array.isArray(imported.objects)) {
+                        imported.id = Date.now();
+                        imported.updatedAt = new Date().toLocaleString('fr-FR');
+                        projects.unshift(imported);
+                        saveToStorage();
+                        alert("Projet importé avec succès !");
+                    } else {
+                        alert("Fichier invalide : ce n'est pas un projet KIYOVERSE valide.");
+                    }
+                } catch (err) {
+                    alert("Erreur lors de la lecture du fichier JSON.");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        let scene, camera, renderer, meshes = [];
+        let isDragging = false, prevTouch = { x: 0, y: 0 };
+        let camAngle = 0.8, camHeight = 6, camDist = 10;
+
+        function init3D() {
+            if (!threeReady || typeof THREE === 'undefined') {
+                setTimeout(init3D, 300);
+                return;
+            }
+            const container = document.getElementById('canvas-container');
+            container.innerHTML = '<div id="status-msg">Glissez un doigt pour tourner la caméra • Utilisez les outils en bas</div>';
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(currentProject.skyColor || '#0c1428');
+
+            camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 1000);
+            updateCameraPosition();
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.shadowMap.enabled = true;
+            container.appendChild(renderer.domElement);
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+            dirLight.position.set(10, 20, 10);
+            dirLight.castShadow = true;
+            scene.add(dirLight);
+
+            const groundGeo = new THREE.PlaneGeometry(40, 40);
+            const groundMat = new THREE.MeshStandardMaterial({ color: 0x15192b, roughness: 0.8 });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            const grid = new THREE.GridHelper(40, 40, 0x0066FF, 0x1E2338);
+            scene.add(grid);
+
+            meshes = [];
+            currentProject.objects.forEach(obj => spawnMesh(obj));
+
+            const dom = renderer.domElement;
+            dom.addEventListener('pointerdown', (e) => { isDragging = true; prevTouch = { x: e.clientX, y: e.clientY }; });
+            window.addEventListener('pointerup', () => { isDragging = false; });
+            window.addEventListener('pointermove', (e) => {
+                if (!isDragging) return;
+                const dx = e.clientX - prevTouch.x;
+                const dy = e.clientY - prevTouch.y;
+                camAngle -= dx * 0.01;
+                camHeight = Math.max(2, Math.min(20, camHeight + dy * 0.05));
+                updateCameraPosition();
+                prevTouch = { x: e.clientX, y: e.clientY };
+            });
+
+            animate();
+        }
+
+        function updateCameraPosition() {
+            if (!camera) return;
+            camera.position.x = Math.sin(camAngle) * camDist;
+            camera.position.z = Math.cos(camAngle) * camDist;
+            camera.position.y = camHeight;
+            camera.lookAt(0, 0, 0);
+        }
+
+        function spawnMesh(objData) {
+            let geo;
+            if (objData.type === 'sphere') geo = new THREE.SphereGeometry(0.6, 24, 24);
+            else if (objData.type === 'pillar') geo = new THREE.BoxGeometry(1.5, 4, 1.5);
+            else geo = new THREE.BoxGeometry(1, 1, 1);
+            const mat = new THREE.MeshStandardMaterial({ color: objData.color || '#FF1E42', roughness: 0.4, metalness: 0.2 });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(objData.x, objData.y, objData.z);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            scene.add(mesh);
+            meshes.push(mesh);
+        }
+
+        function addObject(type) {
+            if (!scene) return;
+            const colors = ['#FF1E42', '#0066FF', '#FFFFFF', '#00D4FF'];
+            const randomColor = colors[Math.floor(Math.random() * colors.length)];
+            const rx = Math.round((Math.random() - 0.5) * 10);
+            const rz = Math.round((Math.random() - 0.5) * 10);
+            const ry = type === 'pillar' ? 2 : 0.5;
+
+            const newObj = { type: type, x: rx, y: ry, z: rz, color: randomColor };
+            currentProject.objects.push(newObj);
+            spawnMesh(newObj);
+            document.getElementById('status-msg').innerText = `Objet ajouté (${currentProject.objects.length} au total). Pensez à sauvegarder !`;
+        }
+
+        function changeSkyColor() {
+            if (!scene) return;
+            const skies = ['#0c1428', '#1a2a4a', '#2b1025', '#06070E'];
+            const next = skies[(skies.indexOf(currentProject.skyColor) + 1) % skies.length];
+            currentProject.skyColor = next;
+            scene.background = new THREE.Color(next);
+        }
+
+        function clearSceneObjects() {
+            if (!scene) return;
+            if (confirm("Supprimer tous les objets de cette scène ?")) {
+                meshes.forEach(m => scene.remove(m));
+                meshes = [];
+                currentProject.objects = [];
+            }
+        }
+
+        function openStudio(index) {
+            currentProject = projects[index];
+            document.getElementById('studio-title').innerText = currentProject.name;
+            document.getElementById('studio-type').innerText = currentProject.type;
+            document.getElementById('home-view').style.display = 'none';
+            document.getElementById('studio-view').style.display = 'flex';
+            init3D();
+        }
+
+        function saveCurrentProject() {
+            if (!currentProject) return;
+            currentProject.updatedAt = new Date().toLocaleString('fr-FR');
+            if (saveToStorage()) {
+                document.getElementById('status-msg').innerText = "✅ Sauvegardé avec succès à " + new Date().toLocaleTimeString('fr-FR');
+            }
+        }
+
+        function exitStudio() {
+            document.getElementById('studio-view').style.display = 'none';
+            document.getElementById('home-view').style.display = 'block';
+            currentProject = null;
+            renderProjects();
+        }
+
+        function animate() {
+            if (document.getElementById('studio-view').style.display === 'none') return;
+            requestAnimationFrame(animate);
+            if (renderer && scene && camera) renderer.render(scene, camera);
+        }
+
+        renderProjects();
+    </script>
+</body>
+</html>
+

@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS games (
   multiplayer INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'draft',
   featured INTEGER NOT NULL DEFAULT 0,
+  editor_layout TEXT NOT NULL DEFAULT '{}',
   plays INTEGER NOT NULL DEFAULT 0,
   current_version_id TEXT,
   created_at INTEGER NOT NULL,
@@ -220,7 +221,27 @@ CREATE TABLE IF NOT EXISTS audit_log (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log(created_at);
+
+CREATE TABLE IF NOT EXISTS supabase_sync_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,
+  local_id TEXT NOT NULL,
+  result TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
 `;
+
+/** Applies additive migrations so older database files keep working. */
+function migrate() {
+  const gameCols = db.exec('PRAGMA table_info(games)');
+  const names = new Set((gameCols[0]?.values || []).map((row) => row[1]));
+  if (!names.has('editor_layout')) {
+    db.run("ALTER TABLE games ADD COLUMN editor_layout TEXT NOT NULL DEFAULT '{}'");
+  }
+  if (!names.has('featured')) {
+    db.run('ALTER TABLE games ADD COLUMN featured INTEGER NOT NULL DEFAULT 0');
+  }
+}
 
 let db = null;
 let dbFile = null;
@@ -239,6 +260,7 @@ export async function initDb(file = process.env.DB_PATH || DEFAULT_DB) {
   db = bytes ? new SQL.Database(new Uint8Array(bytes)) : new SQL.Database();
   db.run('PRAGMA foreign_keys = OFF;');
   db.exec(SCHEMA);
+  migrate();
   return db;
 }
 

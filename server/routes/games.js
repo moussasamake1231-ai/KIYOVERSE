@@ -54,8 +54,8 @@ router.get(
   '/home',
   route((req, res) => {
     const base = `${GAME_SELECT} WHERE g.status = 'published'`;
-    const featured = all(`${base} ORDER BY g.featured DESC, g.plays DESC, g.likes DESC LIMIT 6`, []).map((r) => gameCard(r));
-    const trending = all(`${base} ORDER BY (g.plays + g.likes * 4) DESC, g.updated_at DESC LIMIT 8`, []).map((r) => gameCard(r));
+    const featured = all(`${base} ORDER BY g.featured DESC, g.plays DESC, likes DESC LIMIT 6`, []).map((r) => gameCard(r));
+    const trending = all(`${base} ORDER BY (g.plays + likes * 4) DESC, g.updated_at DESC LIMIT 8`, []).map((r) => gameCard(r));
     const fresh = all(`${base} ORDER BY g.published_at DESC LIMIT 8`, []).map((r) => gameCard(r));
     const topRated = all(`${base} ORDER BY likes DESC, g.plays DESC LIMIT 8`, []).map((r) => gameCard(r));
 
@@ -72,7 +72,7 @@ router.get(
       if (cats.length) {
         const marks = cats.map(() => '?').join(',');
         recommended = all(
-          `${base} AND g.category IN (${marks}) ORDER BY (g.plays + g.likes * 4) DESC LIMIT 8`,
+          `${base} AND g.category IN (${marks}) ORDER BY (g.plays + likes * 4) DESC LIMIT 8`,
           cats,
         ).map((r) => gameCard(r));
       }

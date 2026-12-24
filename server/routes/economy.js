@@ -20,7 +20,7 @@ import {
   listTransactions,
   transactionView,
 } from '../lib/ledger.js';
-import { passView, gameCard, GAME_SELECT } from '../lib/views.js';
+import { passView, gameCard } from '../lib/views.js';
 import { supabaseStatus } from '../supabase.js';
 
 const router = Router();
@@ -99,13 +99,13 @@ router.get(
   route((req, res) => {
     const day = new Date().toISOString().slice(0, 10);
     const claimed = Boolean(get('SELECT 1 AS x FROM daily_claims WHERE user_id = ? AND day = ?', [req.user.id, day]));
-    const pending = get('SELECT COUNT(*) AS n FROM pass_purchases WHERE creator_id = ?', [req.user.id]);
+    const sales = get('SELECT COUNT(*) AS n FROM pass_purchases pp JOIN game_passes p ON p.id = pp.pass_id WHERE p.creator_id = ?', [req.user.id]);
     res.json({
       wallet: walletView(req.user.id),
       dailyReward: ECONOMY.DAILY_REWARD,
       claimAvailable: !claimed,
       ownedCount: get('SELECT COUNT(*) AS n FROM pass_purchases WHERE user_id = ?', [req.user.id]).n,
-      pendingSales: pending.n || 0,
+      passSales: sales.n || 0,
     });
   }),
 );
@@ -207,5 +207,4 @@ router.get(
   }),
 );
 
-export { GAME_SELECT };
 export default router;

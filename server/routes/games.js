@@ -39,14 +39,15 @@ function searchFilter(query) {
     params.push(category);
   }
   const sort = String(query.sort || 'trending');
+  const LIKES = '(SELECT COUNT(*) FROM likes l WHERE l.game_id = g.id)';
   const orderBy =
     sort === 'new'
       ? 'g.published_at DESC, g.created_at DESC'
       : sort === 'top'
-        ? 'likes DESC, g.plays DESC'
+        ? `${LIKES} DESC, g.plays DESC`
         : sort === 'plays'
           ? 'g.plays DESC, g.published_at DESC'
-          : '(g.plays + likes * 4 + g.featured * 250) DESC, g.published_at DESC';
+          : `(g.plays + ${LIKES} * 4 + g.featured * 250) DESC, g.published_at DESC`;
   return { where: where.join(' AND '), params, orderBy };
 }
 
@@ -54,10 +55,11 @@ router.get(
   '/home',
   route((req, res) => {
     const base = `${GAME_SELECT} WHERE g.status = 'published'`;
-    const featured = all(`${base} ORDER BY g.featured DESC, g.plays DESC, likes DESC LIMIT 6`, []).map((r) => gameCard(r));
-    const trending = all(`${base} ORDER BY (g.plays + likes * 4) DESC, g.updated_at DESC LIMIT 8`, []).map((r) => gameCard(r));
+    const LIKES = '(SELECT COUNT(*) FROM likes l WHERE l.game_id = g.id)';
+    const featured = all(`${base} ORDER BY g.featured DESC, g.plays DESC, ${LIKES} DESC LIMIT 6`, []).map((r) => gameCard(r));
+    const trending = all(`${base} ORDER BY (g.plays + ${LIKES} * 4) DESC, g.updated_at DESC LIMIT 8`, []).map((r) => gameCard(r));
     const fresh = all(`${base} ORDER BY g.published_at DESC LIMIT 8`, []).map((r) => gameCard(r));
-    const topRated = all(`${base} ORDER BY likes DESC, g.plays DESC LIMIT 8`, []).map((r) => gameCard(r));
+    const topRated = all(`${base} ORDER BY ${LIKES} DESC, g.plays DESC LIMIT 8`, []).map((r) => gameCard(r));
 
     // Recommendations: categories the viewer liked or played, otherwise trending.
     let recommended = [];
@@ -72,7 +74,7 @@ router.get(
       if (cats.length) {
         const marks = cats.map(() => '?').join(',');
         recommended = all(
-          `${base} AND g.category IN (${marks}) ORDER BY (g.plays + likes * 4) DESC LIMIT 8`,
+          `${base} AND g.category IN (${marks}) ORDER BY (g.plays + ${LIKES} * 4) DESC LIMIT 8`,
           cats,
         ).map((r) => gameCard(r));
       }

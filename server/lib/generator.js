@@ -79,10 +79,22 @@ export function generateGamePackage(prompt, options = {}) {
   const rng = rngFrom(`${prompt}|${engine}|${options.seed || 'kiyoverse'}`);
   const difficultyScale = { easy: 0.7, medium: 1, hard: 1.35, insane: 1.7, brutal: 2 }[analysis.difficulty] || 1;
 
-  if (engine === 'kiyo-3d') return build3D(rng, theme, prompt, difficultyScale);
-  const mode = options.mode || analysis.mode;
-  if (mode === 'arena') return buildArena(rng, theme, prompt);
-  return build2D(rng, theme, mode, difficultyScale, analysis);
+  const mode = engine === 'kiyo-3d' ? 'collect' : options.mode || analysis.mode;
+  let pkg;
+  if (engine === 'kiyo-3d') pkg = build3D(rng, theme, prompt, difficultyScale);
+  else if (mode === 'arena') pkg = buildArena(rng, theme, prompt);
+  else pkg = build2D(rng, theme, mode, difficultyScale, analysis);
+  if (!pkg) return pkg;
+  const category = { platformer: 'Adventure', runner: 'Runner', collect: engine === 'kiyo-3d' ? '3D' : 'Collect', arena: 'Arena' }[mode] || 'Adventure';
+  const tags = [...new Set(String(prompt || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length > 3).slice(0, 4))];
+  pkg.meta = {
+    title: suggestTitle(prompt),
+    description: `A ${mode} game for ${theme.name} worlds, synthesized by Kiyo Forge from: ${String(prompt || '').trim().slice(0, 140)}`,
+    category,
+    tags: tags.length ? tags : [theme.name, mode],
+    author: 'Kiyo Forge',
+  };
+  return pkg;
 }
 
 function build2D(rng, theme, mode, difficultyScale, analysis) {
